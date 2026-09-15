@@ -1,11 +1,10 @@
 === Varnish/Nginx Proxy Caching ===
-Donate link: https://www.paypal.me/razvanstanga
-Contributors: razvanstanga
+Contributors: razvanstanga, shaundma, claudeai
 Tags: varnish, nginx, purge, cache, caching, optimization, performance, traffic
 Requires at least: 4.0
-Tested up to: 5.2
+Tested up to: 7.1
 Requires PHP: 5.2.4
-Stable tag: 1.8.3
+Stable tag: 1.9.2
 License: GPL-3.0-or-later
 
 Wordpress Varnish Cache 3.x/4.x/5.x and Nginx Proxy Cache integration
@@ -121,6 +120,36 @@ With the current configuration and the way Wordpress works, this can still happe
 * `vcaching_purge_urls` - add additional URLs to purge
 
 == Changelog ==
+
+= 1.9.2 =
+* Fix: on WordPress multisite (especially with domain-mapped subsites) the plugin's logged-in bypass cookie was not being cleared on logout because wp_logout only cleared it for the current site's domain, while wp_login had set it on whichever subsite domain the user authenticated from. As a result, users who logged out and kept browsing continued to bypass varnish cache. wp_logout now iterates every site in the network via get_sites() and sends a Set-Cookie delete for each of their domains (up to 500).
+
+= 1.9.1 =
+* New: settings can now also be provided as `$vcaching_config = array(...)` in wp-config.php, or as `wp-content/vcaching-config.php`. Whichever source is present first wins. Both survive plugin updates (the previous plugin-directory location gets wiped when WordPress replaces the plugin folder). See vcaching-config-example.php for the full precedence order and paste block.
+
+= 1.9.0 =
+* New: single optional settings file at wp-content/plugins/varnish-caching/vcaching-config.php (sitting next to the main plugin file). Returns an associative array of overrides for any plugin option. When present, values in that file win over the wp_options table entries; keys that are not set in the file continue to read from the DB. Missing file = pure DB behavior, identical to 1.8.x. See vcaching-config-example.php in the plugin directory for the full list of supported keys and usage notes.
+* New: multisite friendliness - a single vcaching-config.php file applies network-wide to every subsite; no need to configure each subsite individually. Existing per-subsite DB configurations continue to work when no config file is present.
+* New: DNS-hostname expansion in the IP list. A single entry like "cache.example.com" is resolved at plugin load time to all matching A records, so purges automatically fan out to every node behind the hostname. Literal IPv4/IPv6 addresses continue to work unchanged. When DNS resolution fails at load time the hostname is kept and wp_remote_request retries the lookup at purge time.
+* Backward compatible with 1.8.x: standard single-site installs with existing DB options behave exactly as before.
+* New: for `varnish_backends` and `varnish_acls` in the settings file, the value `'localhost'` is resolved at runtime to the current server's FQDN (via `hostname -f`, falling back to gethostname). One vcaching-config.php can be deployed unchanged across a fleet of origin hosts.
+
+= 1.8.6 =
+* Security hardening: added esc_attr() on all settings field outputs and post meta values to prevent stored XSS
+* Security hardening: added esc_js() and esc_html() on statistics page output (server IPs, stats JSON URLs)
+* Security hardening: added CSRF nonce verification on console purge form submission
+* Security hardening: sanitize_text_field() on console purge URL and post meta save inputs
+* Security hardening: whitelist allowed tab values instead of using raw $_GET['tab']
+* Security hardening: cast $_GET['post_id'] to integer before use
+* Fixed PHP notice from missing isset() check on $_GET['info']
+
+= 1.8.5 =
+* Security fix: X-VC-* response headers (Enabled, TTL, Cacheable, Debug) are now only sent when debug mode is enabled, preventing sensitive data exposure to unauthenticated visitors (CVE-2025-62126)
+* Security fix: escaped all settings field output with esc_attr() to prevent stored XSS (CVE-2025-48360)
+* Added warning to debug option about exposing internal cache configuration to all visitors
+
+= 1.8.4 =
+* Security fix: added authentication and nonce verification to VCL configuration download (CVE-2025-62126)
 
 = 1.8.3 =
 * scheduled posts flush
